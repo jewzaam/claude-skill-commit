@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 ~/.claude/skills/commit/hooks/record-attribution.py  # KEEP: records the authoring model for Assisted-by trailers"
+            "command": "python3 ~/.claude/skills/commit/hooks/record-attribution.py codex  # KEEP: records the authoring model for Assisted-by trailers"
           }
         ]
       }
@@ -15,7 +15,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 ~/.claude/skills/commit/hooks/record-attribution.py  # KEEP: drops attribution for repos this session left clean"
+            "command": "python3 ~/.claude/skills/commit/hooks/record-attribution.py codex  # KEEP: drops attribution for repos this session left clean"
           }
         ]
       }
