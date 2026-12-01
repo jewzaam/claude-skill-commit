@@ -71,8 +71,10 @@ ABS_PATH = re.compile(r"(?:[A-Za-z]:(?:\\\\|/)|/)[^\s\"',:;()\[\]{}]+")
 # the chunk is usually truncated mid-JSON; the reverse scan skips it.
 TAIL_BYTES = 256 * 1024
 
-LABELS = {"codex": "Codex"}
-DEFAULT_LABEL = "Claude Code"
+# Display label per harness name. The name comes from the registration
+# (register.<harness>.json passes it as the hook's argument); a harness with no
+# entry here is recorded under its own name rather than mislabelled.
+LABELS = {"claude": "Claude Code", "codex": "Codex", "opencode": "OpenCode"}
 
 
 def git(cwd, *args):
@@ -224,11 +226,15 @@ def authoring_model(payload):
     return transcript_model(payload.get("transcript_path"))
 
 
-def tool_label(payload):
-    """The harness name for the trailer, inferred from the payload shape."""
-    if payload.get("model"):
-        return LABELS["codex"]
-    return DEFAULT_LABEL
+def tool_label(harness):
+    """The trailer's tool name: the harness the registration names, or "unknown".
+
+    No argument means a registration from before the harness was passed; the
+    model is still worth keeping, the tool is not guessed.
+    """
+    if not harness:
+        return "unknown"
+    return LABELS.get(harness, harness)
 
 
 def record_path(repo, create):
@@ -341,7 +347,7 @@ def main():
     model = authoring_model(payload)
     if not model:
         return
-    label = tool_label(payload)
+    label = tool_label(sys.argv[1] if len(sys.argv) > 1 else "")
     for repo in repos:
         if consume_skip(repo):
             continue

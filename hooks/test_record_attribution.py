@@ -62,7 +62,7 @@ class Repo:
             return [line.strip() for line in handle if line.strip()]
 
 
-def fire(event, cwd, tool=None, model=None, transcript=None, tool_input=None):
+def fire(event, cwd, tool=None, model=None, transcript=None, tool_input=None, harness="claude"):
     """Invoke the hook exactly as a harness would."""
     payload = {"hook_event_name": event, "cwd": cwd}
     if tool is not None:
@@ -74,7 +74,7 @@ def fire(event, cwd, tool=None, model=None, transcript=None, tool_input=None):
     if tool_input is not None:
         payload["tool_input"] = tool_input
     result = subprocess.run(
-        [sys.executable, HOOK], input=json.dumps(payload), capture_output=True, text=True
+        [sys.executable, HOOK] + ([harness] if harness else []), input=json.dumps(payload), capture_output=True, text=True
     )
     assert result.returncode == 0, "hook exited %s: %s" % (result.returncode, result.stderr)
 
@@ -145,10 +145,22 @@ def main():
         codex.git("add", "-A")
         codex.git("commit", "-qm", "seed")
         codex.write("change.txt", "codex wrote this\n")
-        fire("PostToolUse", codex.path, model="gpt-5-codex")
+        fire("PostToolUse", codex.path, model="gpt-5-codex", harness="codex")
         check(codex.records() == ["Codex|gpt-5-codex"], "codex: %r" % codex.records())
         fire("Stop", codex.path)
         check(codex.records() == ["Codex|gpt-5-codex"], "codex purged early: %r" % codex.records())
+
+        # --- explicit harness argument beats payload shape; unknown names pass through ---
+        for harness, expected in (("claude", "Claude Code|m1"), ("opencode", "opencode|m1")):
+            named = Repo(root, "named-" + harness)
+            named.write("change.txt", "wrote this\n")
+            fire("PostToolUse", named.path, model="m1", harness=harness)
+            check(named.records() == [expected], "%s: %r" % (harness, named.records()))
+        # no argument (pre-argument registration): model kept, tool not guessed
+        bare = Repo(root, "named-none")
+        bare.write("change.txt", "wrote this\n")
+        fire("PostToolUse", bare.path, model="m1", harness=None)
+        check(bare.records() == ["unknown|m1"], "no harness: %r" % bare.records())
 
         # --- multi-repo: clean siblings are not touched at all ---
         alpha = Repo(root, "alpha")
@@ -226,11 +238,11 @@ def main():
         open(os.path.join(split.path, ".commit-attribution", "skip-next"), "w").close()
 
         # The hook fires for that shell call. It must record nothing.
-        fire("PostToolUse", split.path, model="gpt-5-codex")
+        fire("PostToolUse", split.path, model="gpt-5-codex", harness="codex")
         check(split.records() == [], "committer was recorded: %r" % split.records())
 
         # ...and only that one call. The next is a normal author again.
-        fire("PostToolUse", split.path, model="gpt-5-codex")
+        fire("PostToolUse", split.path, model="gpt-5-codex", harness="codex")
         check(
             split.records() == ["Codex|gpt-5-codex"],
             "skip was not one-shot: %r" % split.records(),
